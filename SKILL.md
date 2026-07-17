@@ -183,7 +183,7 @@ bash scripts/test-skill.sh
 
 The full launcher regression calls Apple `iconutil`; run that test with narrowly scoped outside-sandbox permission when Codex blocks IconServices. The test writes only its temporary directory.
 
-Package this skill folder only. Exclude generated themes, user images, screenshots, launcher apps, runtime state, logs, and absolute personal paths.
+Package this skill folder only. Exclude generated themes, user images, ad-hoc verification screenshots, launcher apps, runtime state, logs, and absolute personal paths. Keep only explicitly curated, privacy-reviewed README demonstration assets.
 
 ## Hard rules
 
