@@ -1,6 +1,6 @@
 ---
 name: codex-theme-studio
-description: Create, animate, apply, inspect, iterate, package, and safely remove personal themes for the official Codex desktop app on macOS, including continuous wallpapers, translucent glass surfaces, home/composer/header fixes, lightweight motion, user-owned Dock launchers, and custom launcher app icons. Use when a user wants to restyle Codex, diagnose route-specific visual artifacts, make a theme survive Command-Q through a separate Dock entry, refresh a question-mark or stale launcher icon, verify the result with live screenshots, or restore the official UI without modifying the signed Codex app bundle.
+description: Create, animate, apply, inspect, iterate, package, and safely remove personal themes for the official Codex desktop app on macOS, including continuous wallpapers, translucent conversation/file/Terminal panels, open-Shadow-DOM file-tree and editor fixes, home/composer/header fixes, lightweight motion, user-owned Dock launchers, and custom launcher app icons. Use when a user wants to restyle Codex, diagnose route-specific visual artifacts, make a theme survive Command-Q through a separate Dock entry, refresh a question-mark or stale launcher icon, verify the result with live screenshots, or restore the official UI without modifying the signed Codex app bundle.
 ---
 
 # Codex Theme Studio
@@ -91,12 +91,13 @@ Run the smallest route matrix that covers every changed structure:
 1. New task.
 2. Existing task without a floating status/file pill.
 3. Existing task with a status/file pill.
-4. File or Terminal panel with the tab strip visible.
-5. Narrow and wide windows when branding or no-wrap text changed.
-6. Light and dark appearance when shell-aware colors changed.
-7. Quit and reopen from the managed launcher when persistence changed.
+4. File or Terminal panel with the tab strip, file search/list, sticky project row, editor body, line-number gutter, and Terminal viewport visible.
+5. Pinned thread-summary panel open when its glass surface changed.
+6. Narrow and wide windows when branding or no-wrap text changed.
+7. Light and dark appearance when shell-aware colors changed.
+8. Quit and reopen from the managed launcher when persistence changed.
 
-For each suspected artifact: capture a baseline, collect computed DOM evidence, toggle one candidate layer live, patch the smallest stable selector, hot-apply, capture again, then re-run `codex-theme.sh apply` and re-capture. Do not finish on a hot payload that was never copied into the installed runtime. For floating file/status pills, verify the visible pill child and its actual crop intersection—not only the wrapper or decorative fade beside it.
+For each suspected artifact: capture a baseline, collect computed DOM evidence, toggle one candidate layer live, patch the smallest stable selector, hot-apply, capture again, then re-run `codex-theme.sh apply` and re-capture. Continue point inspection inside any open Shadow Root; document-level transparency does not prove its editor, gutter, or file rows are transparent. Do not finish on a hot payload that was never copied into the installed runtime. For floating file/status pills, verify the visible pill child and its actual crop intersection—not only the wrapper or decorative fade beside it.
 
 ## Tune glass and motion
 
@@ -115,6 +116,8 @@ Adjust in this order: remove unintended native masks, set panel color/alpha, tun
 Follow [visual-debugging.md](references/visual-debugging.md). New-task and existing-task composers are structurally different. A dark rectangle is often a native gradient sibling or ancestor, not the composer surface.
 
 Never clip the sticky footer or its width wrapper. Round and clip only `.composer-surface-chrome`; floating file/status pills intentionally extend above it. When a tab strip exists but is invisible, inspect the fixed header's `backdrop-filter` before changing z-index. When the toolbar appears 1px below the window, inspect main-surface border and inset shadow before applying negative offsets.
+
+When an auxiliary panel is glass but its file rows or line-number gutter remain black, inspect `file-tree-container` or `diffs-container` inside its open Shadow Root. Override the narrow base token at the host or gutter subtree; do not clear every tree row or diff cell, because selection, hover, active-line, and addition/deletion colors use separate semantic paints.
 
 ## Install a persistent Dock launcher
 
@@ -192,6 +195,9 @@ Package this skill folder only. Exclude generated themes, user images, screensho
 - Never weaken a signature or renderer identity check to make a theme apply.
 - Keep decorative layers non-interactive with `pointer-events: none`.
 - Scope route-specific overrides beneath the skill root class and a verified structural ancestor.
+- Enter only open Shadow Roots; never patch `attachShadow` or attempt to bypass closed roots.
+- Snapshot the value and priority of every vendor inline property, reuse the original snapshot across hot reloads, and restore it exactly on cleanup.
+- Preserve tree selection/hover and diff/active-line paints; make only the base surface token transparent.
 - Preserve footer overflow for floating status/file pills.
 - Keep one shared wallpaper coordinate system; panes are translucent overlays.
 - Treat selectors as version-sensitive and diagnose drift after Codex updates.

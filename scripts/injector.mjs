@@ -258,6 +258,245 @@ async function verify(session, expectedThemeId, expectedFingerprint) {
       if (!node) return false;
       return detail(node).visible;
     };
+    const transparentColor = (value) => {
+      const normalized = String(value || '').toLowerCase().replaceAll(' ', '');
+      if (normalized === 'transparent') return true;
+      const slash = normalized.lastIndexOf('/');
+      if (slash >= 0) return Number.parseFloat(normalized.slice(slash + 1)) === 0;
+      if (!normalized.startsWith('rgba(') && !normalized.startsWith('hsla(')) return false;
+      const parts = normalized.slice(normalized.indexOf('(') + 1, -1).split(',');
+      return parts.length === 4 && Number.parseFloat(parts[3]) === 0;
+    };
+    const backgroundDetail = (style) => ({
+      color: style.backgroundColor,
+      image: style.backgroundImage,
+      transparent: transparentColor(style.backgroundColor) && style.backgroundImage === 'none',
+    });
+    const pseudoDetail = (style) => {
+      const background = backgroundDetail(style);
+      const backdropFilter = style.backdropFilter || style.webkitBackdropFilter || 'none';
+      const generated = style.content !== 'none' && style.content !== 'normal';
+      const outlinePaint = style.outlineStyle !== 'none' &&
+        Number.parseFloat(style.outlineWidth || '0') > 0 && !transparentColor(style.outlineColor);
+      const effectPaint = style.boxShadow !== 'none' || outlinePaint;
+      return {
+        ...background,
+        content: style.content,
+        display: style.display,
+        visibility: style.visibility,
+        opacity: style.opacity,
+        backdropFilter,
+        boxShadow: style.boxShadow,
+        outlineStyle: style.outlineStyle,
+        outlineWidth: style.outlineWidth,
+        outlineColor: style.outlineColor,
+        visiblePaint: generated && style.display !== 'none' && style.visibility !== 'hidden' &&
+          style.opacity !== '0' && (!background.transparent || effectPaint),
+      };
+    };
+    const surfaceDetail = (node) => {
+      if (!node) return { present: false };
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      const background = backgroundDetail(style);
+      const before = pseudoDetail(getComputedStyle(node, '::before'));
+      const after = pseudoDetail(getComputedStyle(node, '::after'));
+      const outlinePaint = style.outlineStyle !== 'none' &&
+        Number.parseFloat(style.outlineWidth || '0') > 0 && !transparentColor(style.outlineColor);
+      return {
+        present: true,
+        visible: rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
+          style.visibility !== 'hidden' && style.opacity !== '0',
+        tag: node.tagName.toLowerCase(),
+        role: node.getAttribute('role'),
+        ariaSelected: node.getAttribute('aria-selected'),
+        lineType: node.getAttribute('data-line-type'),
+        position: style.position,
+        backdropFilter: style.backdropFilter || style.webkitBackdropFilter || 'none',
+        boxShadow: style.boxShadow,
+        outlineStyle: style.outlineStyle,
+        outlineWidth: style.outlineWidth,
+        outlineColor: style.outlineColor,
+        background,
+        before,
+        after,
+        semanticPaint: !background.transparent || style.boxShadow !== 'none' || outlinePaint ||
+          before.visiblePaint || after.visiblePaint,
+      };
+    };
+    const surfaceGroup = (nodes) => {
+      const values = [...nodes];
+      if (values.length === 0) return { present: false, count: 0 };
+      const details = values.map(surfaceDetail);
+      const visibleValues = details.filter((value) => value.visible);
+      const opaque = visibleValues.filter((value) => !value.background.transparent);
+      const painted = visibleValues.filter((value) => value.semanticPaint);
+      return {
+        present: true,
+        count: values.length,
+        visibleCount: visibleValues.length,
+        hiddenCount: values.length - visibleValues.length,
+        paintedCount: painted.length,
+        allTransparent: visibleValues.length > 0 ? opaque.length === 0 : null,
+        sample: visibleValues[0] || details[0],
+        opaqueSample: opaque[0] || null,
+      };
+    };
+    const requiredGroupSafe = (group) => group.present && group.visibleCount > 0 && group.allTransparent;
+    const optionalGroupSafe = (group) => !group.present || group.visibleCount === 0 || group.allTransparent;
+    const stateGroupSafe = (group) => !group.present || group.visibleCount === 0 ||
+      group.paintedCount === group.visibleCount;
+    const panelReport = (selector) => {
+      const nodes = [...document.querySelectorAll(selector)];
+      if (nodes.length === 0) return { present: false, count: 0, safe: true };
+      const instances = nodes.map((node) => {
+        const surface = surfaceDetail(node);
+        const before = surface.before;
+        const safe = !surface.visible || (surface.position !== 'static' &&
+          surface.background.transparent && before.visiblePaint && before.backdropFilter !== 'none');
+        return { surface, safe };
+      });
+      return { present: true, count: instances.length, instances,
+        safe: instances.every((instance) => instance.safe) };
+    };
+    const summaryGlassReport = () => {
+      const obstacles = [...document.querySelectorAll('[data-pip-obstacle="thread-summary-panel"]')];
+      if (obstacles.length === 0) return { present: false, count: 0, safe: true };
+      const instances = obstacles.map((obstacle) => {
+        const obstacleSurface = surfaceDetail(obstacle);
+        const targets = [];
+        if (obstacle.matches('[class~="bg-token-main-surface-primary"]')) targets.push(obstacle);
+        targets.push(...obstacle.querySelectorAll(
+          ':scope > div > [class~="bg-token-dropdown-background"]'
+        ));
+        const visibleTargets = targets.map(surfaceDetail).filter((surface) => surface.visible);
+        const visibleHeaders = [...obstacle.querySelectorAll(
+          'header[class~="bg-token-dropdown-background"]'
+        )].map(surfaceDetail).filter((surface) => surface.visible);
+        const target = visibleTargets[0] || null;
+        const headersSafe = visibleHeaders.every((header) => header.backdropFilter === 'none');
+        const safe = !obstacleSurface.visible || (visibleTargets.length === 1 &&
+          !target.background.transparent && target.backdropFilter !== 'none' && headersSafe);
+        return { obstacle: obstacleSurface, targetCount: targets.length,
+          visibleTargetCount: visibleTargets.length, visibleHeaders, headersSafe, target, safe };
+      });
+      return { present: true, count: instances.length, instances,
+        safe: instances.every((instance) => instance.safe) };
+    };
+    const shadowToken = (host, name) => getComputedStyle(host).getPropertyValue(name).trim() || null;
+    const shadowStyleId = 'codex-theme-studio-panel-style';
+    const inspectFileTree = (host) => {
+      const hostSurface = surfaceDetail(host);
+      const shadow = host.shadowRoot;
+      if (!shadow) {
+        return { present: true, openShadowRoot: false, styleId: shadowStyleId, stylePresent: false,
+          host: hostSurface, safe: !hostSurface.visible };
+      }
+      const rows = [...shadow.querySelectorAll('button[role="treeitem"]')];
+      const selectedRows = rows.filter((node) => node.getAttribute('aria-selected') === 'true' ||
+        node.matches('[data-state="selected"], [data-selected="true"]'));
+      const interactiveRows = rows.filter((node) => !selectedRows.includes(node) &&
+        node.matches(':hover, :active, [data-item-context-hover="true"]'));
+      const focusedRows = rows.filter((node) => !selectedRows.includes(node) &&
+        !interactiveRows.includes(node) && node.matches(':focus, :focus-visible'));
+      const ordinaryRows = rows.filter((node) => !selectedRows.includes(node) &&
+        !interactiveRows.includes(node) && !focusedRows.includes(node));
+      const stickyRows = [...shadow.querySelectorAll('[data-file-tree-sticky-row="true"]')];
+      const stickyStateRows = stickyRows.filter((node) =>
+        (node.hasAttribute('data-item-selected') && node.getAttribute('data-item-selected') !== 'false') ||
+        node.getAttribute('aria-selected') === 'true' ||
+        node.matches('[data-state="selected"], [data-selected="true"], :hover, :active, ' +
+          '[data-item-context-hover="true"]')
+      );
+      const stickyFocusRows = stickyRows.filter((node) => !stickyStateRows.includes(node) &&
+        node.matches(':focus, :focus-visible'));
+      const ordinaryStickyRows = stickyRows.filter((node) => !stickyStateRows.includes(node) &&
+        !stickyFocusRows.includes(node));
+      const virtualList = surfaceGroup(shadow.querySelectorAll('[data-file-tree-virtualized-list="true"]'));
+      const ordinary = surfaceGroup(ordinaryRows);
+      const selected = surfaceGroup(selectedRows);
+      const interactive = surfaceGroup(interactiveRows);
+      const focused = surfaceGroup(focusedRows);
+      const stickyOverlay = surfaceGroup(
+        shadow.querySelectorAll('[data-file-tree-sticky-overlay-content="true"]')
+      );
+      const ordinarySticky = surfaceGroup(ordinaryStickyRows);
+      const stickyState = surfaceGroup(stickyStateRows);
+      const stickyFocus = surfaceGroup(stickyFocusRows);
+      const stylePresent = Boolean(shadow.getElementById(shadowStyleId));
+      const safe = !hostSurface.visible || (stylePresent && hostSurface.background.transparent &&
+        requiredGroupSafe(virtualList) && optionalGroupSafe(ordinary) &&
+        optionalGroupSafe(stickyOverlay) && optionalGroupSafe(ordinarySticky) &&
+        stateGroupSafe(selected) && stateGroupSafe(interactive) && stateGroupSafe(focused) &&
+        stateGroupSafe(stickyState) && stateGroupSafe(stickyFocus));
+      return {
+        present: true,
+        openShadowRoot: true,
+        styleId: shadowStyleId,
+        stylePresent,
+        host: hostSurface,
+        tokens: {
+          treeBackgroundOverride: shadowToken(host, '--trees-bg-override'),
+          mainSurfacePrimary: shadowToken(host, '--color-token-main-surface-primary'),
+          sideBarBackground: shadowToken(host, '--vscode-sideBar-background'),
+        },
+        virtualList,
+        ordinaryRows: ordinary,
+        selectedRows: selected,
+        interactiveRows: interactive,
+        focusedRows: focused,
+        stickyOverlay,
+        ordinaryStickyRows: ordinarySticky,
+        stickyStateRows: stickyState,
+        stickyFocusRows: stickyFocus,
+        safe,
+      };
+    };
+    const inspectDiff = (host) => {
+      const hostSurface = surfaceDetail(host);
+      const shadow = host.shadowRoot;
+      if (!shadow) {
+        return { present: true, openShadowRoot: false, styleId: shadowStyleId, stylePresent: false,
+          host: hostSurface, safe: !hostSurface.visible };
+      }
+      const pre = surfaceGroup(shadow.querySelectorAll('pre[data-file]'));
+      const code = surfaceGroup(shadow.querySelectorAll('code[data-code]'));
+      const gutterNodes = shadow.querySelectorAll('[data-gutter]');
+      const gutter = surfaceGroup(gutterNodes);
+      const context = surfaceGroup(shadow.querySelectorAll('[data-gutter] > [data-line-type="context"]'));
+      const changed = surfaceGroup(shadow.querySelectorAll(
+        '[data-gutter] > [data-line-type*="addition"], [data-gutter] > [data-line-type*="deletion"]'
+      ));
+      const stylePresent = Boolean(shadow.getElementById(shadowStyleId));
+      const safe = !hostSurface.visible || (stylePresent && hostSurface.background.transparent &&
+        requiredGroupSafe(pre) && requiredGroupSafe(code) && requiredGroupSafe(gutter) &&
+        optionalGroupSafe(context) && stateGroupSafe(changed));
+      return {
+        present: true,
+        openShadowRoot: true,
+        styleId: shadowStyleId,
+        stylePresent,
+        host: hostSurface,
+        tokens: {
+          diffBackground: shadowToken(gutterNodes[0] || host, '--diffs-bg'),
+          editorBackground: shadowToken(host, '--vscode-editor-background'),
+          editorGutterBackground: shadowToken(host, '--vscode-editorGutter-background'),
+        },
+        pre,
+        code,
+        gutter,
+        context,
+        changedLines: changed,
+        safe,
+      };
+    };
+    const shadowHostReport = (selector, inspect) => {
+      const hosts = [...document.querySelectorAll(selector)];
+      if (hosts.length === 0) return { present: false, count: 0, safe: true };
+      const instances = hosts.map(inspect);
+      return { present: true, count: instances.length, instances,
+        safe: instances.every((instance) => instance.safe) };
+    };
     const clippingBetween = (start, boundary) => {
       let current = start;
       while (current) {
@@ -330,6 +569,19 @@ async function verify(session, expectedThemeId, expectedFingerprint) {
     const headerGap = mainDetail.present && headerDetail.present
       ? Math.abs(headerDetail.rect.y - mainDetail.rect.y) : null;
     const route = homeShell ? 'home' : statusFade ? 'thread-status' : footer ? 'thread' : 'main';
+    const fileTrees = shadowHostReport(
+      'aside[data-app-shell-focus-area="right-panel"] file-tree-container', inspectFileTree
+    );
+    const diffs = shadowHostReport(
+      'aside[data-app-shell-focus-area="right-panel"] diffs-container', inspectDiff
+    );
+    const auxiliaryPanels = {
+      right: panelReport('aside[data-app-shell-focus-area="right-panel"]'),
+      bottom: panelReport('[data-app-shell-focus-area="bottom-panel"]'),
+      summary: summaryGlassReport(),
+      fileTrees,
+      diffs,
+    };
     const result = {
       installed: document.documentElement.classList.contains('codex-theme-studio'),
       version: window.__CODEX_THEME_STUDIO_STATE__?.version || null,
@@ -360,6 +612,7 @@ async function verify(session, expectedThemeId, expectedFingerprint) {
       floatingPill: floatingPillDetail,
       clippingAncestor,
       pillClippingAncestor,
+      auxiliaryPanels,
       horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       viewport: { width: innerWidth, height: innerHeight },
     };
@@ -377,12 +630,15 @@ async function verify(session, expectedThemeId, expectedFingerprint) {
     result.threadComposerSafe = !result.threadComposer ||
       (!result.fullThreadFade.visible && !result.statusFade.visible && !result.clippingAncestor &&
         (!result.statusFade.present || (result.floatingPill.visible && !result.pillClippingAncestor)));
+    result.auxPanelsSafe = result.auxiliaryPanels.right.safe && result.auxiliaryPanels.bottom.safe &&
+      result.auxiliaryPanels.summary.safe && result.auxiliaryPanels.fileTrees.safe &&
+      result.auxiliaryPanels.diffs.safe;
     result.pass = result.installed && result.version === ${JSON.stringify(VERSION)} && result.themeMatches &&
       result.fingerprintMatches &&
       result.stylePresent && result.chromePresent && result.chromePointerEvents === 'none' &&
       result.sidebarVisible && result.mainVisible && result.composerOrMainVisible &&
       result.headerSafe && result.homeSafe && result.tablistSafe && result.composerInputSafe &&
-      result.threadComposerSafe && !result.horizontalOverflow;
+      result.threadComposerSafe && result.auxPanelsSafe && !result.horizontalOverflow;
     return result;
   })()`);
 }
@@ -405,19 +661,40 @@ async function runOne(options) {
   for (const { target, session, identity } of connected) {
     try {
       if (options.mode === "once") await session.evaluate(loaded.payload);
+      let cleanupComplete = true;
       if (options.mode === "remove") {
-        await session.evaluate(`(() => {
+        cleanupComplete = await session.evaluate(`(() => {
           const state = window.__CODEX_THEME_STUDIO_STATE__;
           if (state?.cleanup) return state.cleanup();
+          let orphanedInlinePatch = false;
+          for (const host of document.querySelectorAll('diffs-container, file-tree-container')) {
+            const shadow = host.shadowRoot;
+            if (!shadow) continue;
+            shadow.getElementById('codex-theme-studio-panel-style')?.remove();
+            if (shadow.querySelector('[data-codex-theme-studio-inline-background]')) {
+              orphanedInlinePatch = true;
+            }
+          }
           document.getElementById('codex-theme-studio-style')?.remove();
           document.getElementById('codex-theme-studio-chrome')?.remove();
           document.documentElement.classList.remove('codex-theme-studio');
-          return true;
+          return !orphanedInlinePatch;
         })()`);
       }
       let result;
       if (options.mode === "remove") {
-        result = await session.evaluate(`!document.documentElement.classList.contains('codex-theme-studio') && !document.getElementById('codex-theme-studio-style')`);
+        const rendererClean = await session.evaluate(`(() => {
+          if (document.documentElement.classList.contains('codex-theme-studio') ||
+              document.getElementById('codex-theme-studio-style')) return false;
+          for (const host of document.querySelectorAll('diffs-container, file-tree-container')) {
+            const shadow = host.shadowRoot;
+            if (!shadow) continue;
+            if (shadow.getElementById('codex-theme-studio-panel-style') ||
+                shadow.querySelector('[data-codex-theme-studio-inline-background]')) return false;
+          }
+          return true;
+        })()`);
+        result = cleanupComplete === true && rendererClean === true;
       } else {
         const deadline = Date.now() + options.timeoutMs;
         do {

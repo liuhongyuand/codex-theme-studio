@@ -2,10 +2,22 @@
   const STATE_KEY = "__CODEX_THEME_STUDIO_STATE__";
   const STYLE_ID = "codex-theme-studio-style";
   const CHROME_ID = "codex-theme-studio-chrome";
+  const SHADOW_STYLE_ID = "codex-theme-studio-panel-style";
+  const SHADOW_INLINE_MARKER = "data-codex-theme-studio-inline-background";
+  const SHADOW_HOST_SELECTOR = [
+    'aside[data-app-shell-focus-area="right-panel"] diffs-container',
+    'aside[data-app-shell-focus-area="right-panel"] file-tree-container',
+  ].join(", ");
   const THEME = themeConfig && typeof themeConfig === "object" ? themeConfig : {};
   const root = document.documentElement;
 
   const previous = window[STATE_KEY];
+  const shadowInlineSnapshots = previous?.shadowInlineSnapshots instanceof Map
+    ? previous.shadowInlineSnapshots
+    : new Map();
+  const shadowHosts = previous?.shadowHosts instanceof Set
+    ? previous.shadowHosts
+    : new Set();
   previous?.observer?.disconnect();
   if (previous?.timer) clearInterval(previous.timer);
   if (previous?.scheduled) clearTimeout(previous.scheduled);
@@ -29,6 +41,116 @@
 
   const cssString = (input) => JSON.stringify(String(input ?? ""));
   const artUrl = toBlobUrl(artDataUrl);
+
+  const SHADOW_PANEL_CSS = {
+    "DIFFS-CONTAINER": `
+      :host { background: transparent !important; background-color: transparent !important; }
+      pre[data-file], code[data-code] {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+      [data-gutter] {
+        --diffs-bg: transparent !important;
+        background-color: transparent !important;
+      }
+    `,
+    "FILE-TREE-CONTAINER": `
+      :host {
+        --trees-bg-override: transparent !important;
+        --color-token-main-surface-primary: transparent !important;
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+      [data-file-tree-virtualized-list="true"] {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+    `,
+  };
+
+  const patchShadowBaseBackground = (node) => {
+    if (!shadowInlineSnapshots.has(node)) {
+      shadowInlineSnapshots.set(node, {
+        backgroundColor: node.style.getPropertyValue("background-color"),
+        backgroundColorPriority: node.style.getPropertyPriority("background-color"),
+        markerPresent: node.hasAttribute(SHADOW_INLINE_MARKER),
+        markerValue: node.getAttribute(SHADOW_INLINE_MARKER),
+      });
+    }
+    node.setAttribute(SHADOW_INLINE_MARKER, "");
+    node.style.setProperty("background-color", "transparent", "important");
+  };
+
+  const restoreShadowBaseBackground = (node, snapshot) => {
+    if (snapshot.backgroundColor) {
+      node.style.setProperty("background-color", snapshot.backgroundColor, snapshot.backgroundColorPriority);
+    } else {
+      node.style.removeProperty("background-color");
+    }
+    if (snapshot.markerPresent) {
+      node.setAttribute(SHADOW_INLINE_MARKER, snapshot.markerValue ?? "");
+    } else {
+      node.removeAttribute(SHADOW_INLINE_MARKER);
+    }
+  };
+
+  const restoreShadowBaseBackgrounds = () => {
+    for (const [node, snapshot] of shadowInlineSnapshots) {
+      restoreShadowBaseBackground(node, snapshot);
+    }
+    shadowInlineSnapshots.clear();
+  };
+
+  const pruneShadowState = (eligibleHosts, eligibleBaseNodes) => {
+    for (const host of shadowHosts) {
+      if (host.isConnected && eligibleHosts.has(host)) continue;
+      host.shadowRoot?.getElementById(SHADOW_STYLE_ID)?.remove();
+      shadowHosts.delete(host);
+    }
+    for (const [node, snapshot] of shadowInlineSnapshots) {
+      const owner = node.getRootNode()?.host;
+      if (node.isConnected && eligibleHosts.has(owner) && eligibleBaseNodes.has(node)) continue;
+      restoreShadowBaseBackground(node, snapshot);
+      shadowInlineSnapshots.delete(node);
+    }
+  };
+
+  /** Patch only open Shadow DOM base surfaces. Vendor row/diff state tokens
+      remain intact so selection, hover, active lines, and diff colors survive. */
+  const ensureShadowPanelStyles = () => {
+    const eligibleHosts = new Set(document.querySelectorAll(SHADOW_HOST_SELECTOR));
+    const eligibleBaseNodes = new Set();
+    for (const host of eligibleHosts) {
+      if (host.tagName !== "DIFFS-CONTAINER" || !host.shadowRoot) continue;
+      host.shadowRoot.querySelectorAll("pre[data-file], code[data-code]").forEach((node) => {
+        eligibleBaseNodes.add(node);
+      });
+    }
+    pruneShadowState(eligibleHosts, eligibleBaseNodes);
+    for (const host of eligibleHosts) {
+      const shadow = host.shadowRoot;
+      const shadowCss = SHADOW_PANEL_CSS[host.tagName];
+      if (!shadow || !shadowCss) continue;
+      shadowHosts.add(host);
+      let style = shadow.getElementById(SHADOW_STYLE_ID);
+      if (!style) {
+        style = document.createElement("style");
+        style.id = SHADOW_STYLE_ID;
+        shadow.appendChild(style);
+      }
+      if (style.dataset.version !== version || style.textContent !== shadowCss) {
+        style.textContent = shadowCss;
+        style.dataset.version = version;
+      }
+      if (host.tagName === "DIFFS-CONTAINER") {
+        shadow.querySelectorAll("pre[data-file], code[data-code]").forEach((node) => {
+          if (shadowInlineSnapshots.has(node) || getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)") {
+            patchShadowBaseBackground(node);
+          }
+        });
+      }
+    }
+  };
 
   const detectShell = () => {
     const tokens = `${root.className || ""} ${document.body?.className || ""}`.toLowerCase();
@@ -135,6 +257,7 @@
     });
     home?.classList.add("cts-home");
     shellMain?.classList.toggle("cts-home-shell", Boolean(home));
+    ensureShadowPanelStyles();
     if (shellMain) ensureChrome(shellMain, home);
   };
 
@@ -144,6 +267,14 @@
     if (state?.timer) clearInterval(state.timer);
     if (state?.scheduled) clearTimeout(state.scheduled);
     if (state?.resizeHandler) removeEventListener("resize", state.resizeHandler);
+    for (const host of new Set([
+      ...shadowHosts,
+      ...document.querySelectorAll(SHADOW_HOST_SELECTOR),
+    ])) {
+      host.shadowRoot?.getElementById(SHADOW_STYLE_ID)?.remove();
+    }
+    shadowHosts.clear();
+    restoreShadowBaseBackgrounds();
     document.querySelectorAll(".cts-home, .cts-home-shell").forEach((node) => {
       node.classList.remove("cts-home", "cts-home-shell");
     });
@@ -196,6 +327,8 @@
     version,
     themeId: THEME.id || "custom",
     themeFingerprint: fingerprint,
+    shadowInlineSnapshots,
+    shadowHosts,
   };
   ensure();
   return { installed: true, version, themeId: THEME.id || "custom", themeFingerprint: fingerprint };

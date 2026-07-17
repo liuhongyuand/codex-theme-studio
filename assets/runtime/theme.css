@@ -77,6 +77,111 @@ html.codex-theme-studio aside.app-shell-left-panel button:hover {
   transform: translateX(2px);
 }
 
+/* Auxiliary workspaces live outside the conversation surface. Keep their
+   compositor roots clear and put blur on a separate paint layer so the tab
+   strip remains visible. */
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) {
+  --app-shell-tab-background: rgba(var(--cts-panel-rgb), calc(var(--cts-sidebar-opacity) - .08)) !important;
+  --vscode-editor-background: transparent !important;
+  --vscode-editorGutter-background: transparent !important;
+  --vscode-editorStickyScroll-background: rgba(var(--cts-panel-rgb), calc(var(--cts-main-opacity) + .08)) !important;
+  --vscode-sideBar-background: transparent !important;
+  --vscode-terminal-background: transparent !important;
+  --color-token-terminal-background: transparent !important;
+  isolation: isolate;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--cts-panel-rgb), calc(var(--cts-sidebar-opacity) - .08)),
+    rgba(var(--cts-bg-rgb), calc(var(--cts-sidebar-opacity) - .14))
+  ) !important;
+  -webkit-backdrop-filter: blur(calc(var(--cts-blur) + 11px)) saturate(122%) !important;
+  backdrop-filter: blur(calc(var(--cts-blur) + 11px)) saturate(122%) !important;
+}
+
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) [class~="bg-token-main-surface-primary"],
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) [data-codex-terminal="true"],
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) :is(.xterm, .xterm-screen, .xterm-viewport),
+html.codex-theme-studio aside[data-app-shell-focus-area="right-panel"]
+  :is(diffs-container, file-tree-container) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) [data-codex-xterm="true"] {
+  --vscode-terminal-background: transparent !important;
+  --color-token-terminal-background: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) [class~="group/tab"] {
+  background: rgba(var(--cts-panel-rgb), calc(var(--cts-sidebar-opacity) - .08)) !important;
+}
+
+html.codex-theme-studio aside[data-app-shell-focus-area="right-panel"]
+  > [aria-hidden="true"] {
+  box-shadow: none !important;
+}
+
+html.codex-theme-studio aside[data-app-shell-focus-area="right-panel"]
+  :is(diffs-container, file-tree-container) {
+  --vscode-editor-background: transparent !important;
+  --vscode-editorGutter-background: transparent !important;
+  --vscode-sideBar-background: transparent !important;
+}
+
+/* Frost the bounded summary surface, not its positioning obstacle. */
+html.codex-theme-studio [data-pip-obstacle="thread-summary-panel"]
+  > div > [class~="bg-token-dropdown-background"],
+html.codex-theme-studio [data-pip-obstacle="thread-summary-panel"][class~="bg-token-main-surface-primary"] {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--cts-panel-rgb), calc(var(--cts-sidebar-opacity) + .02)),
+    rgba(var(--cts-bg-rgb), calc(var(--cts-sidebar-opacity) - .06))
+  ) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), 0 12px 30px rgba(0, 0, 0, .12) !important;
+  -webkit-backdrop-filter: blur(calc(var(--cts-blur) + 11px)) saturate(122%) !important;
+  backdrop-filter: blur(calc(var(--cts-blur) + 11px)) saturate(122%) !important;
+}
+
+html.codex-theme-studio [data-pip-obstacle="thread-summary-panel"]
+  header[class~="bg-token-dropdown-background"] {
+  background: rgba(var(--cts-panel-rgb), calc(var(--cts-main-opacity) + .02)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 html.codex-theme-studio main.main-surface {
   isolation: isolate;
   overflow: hidden !important;
@@ -448,6 +553,41 @@ html.codex-theme-studio[data-cts-shell="light"] aside.app-shell-left-panel,
 html.codex-theme-studio[data-cts-shell="light"] main.main-surface {
   color: #202936 !important;
   background-color: rgba(250, 249, 246, .42) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) {
+  --app-shell-tab-background: rgba(255, 252, 238, .50) !important;
+  --vscode-editorStickyScroll-background: rgba(255, 252, 238, .46) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+)::before {
+  background: linear-gradient(180deg, rgba(255, 252, 238, .46), rgba(244, 250, 249, .38)) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) [class~="group/tab"] {
+  background: rgba(255, 252, 238, .50) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] [data-pip-obstacle="thread-summary-panel"]
+  > div > [class~="bg-token-dropdown-background"],
+html.codex-theme-studio[data-cts-shell="light"]
+  [data-pip-obstacle="thread-summary-panel"][class~="bg-token-main-surface-primary"] {
+  background: linear-gradient(180deg, rgba(255, 252, 238, .62), rgba(244, 250, 249, .54)) !important;
+  box-shadow: inset 0 0 0 1px rgba(36, 61, 82, .10), 0 12px 30px rgba(31, 58, 79, .08) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] [data-pip-obstacle="thread-summary-panel"]
+  header[class~="bg-token-dropdown-background"] {
+  background: rgba(255, 252, 238, .38) !important;
 }
 
 html.codex-theme-studio[data-cts-shell="light"] main.main-surface:not(.cts-home-shell) [role="main"] {

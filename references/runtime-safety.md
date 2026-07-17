@@ -45,6 +45,12 @@ If Codex already has the verified endpoint, apply hot-reloads. If it runs withou
 
 The watcher reinjects after renderer reloads while the endpoint exists. It is not a login item, LaunchAgent, or keep-alive service.
 
+## Renderer mutation ownership
+
+Use a namespaced `<style>` for each open Shadow Root and track every touched host. Prefer inherited vendor base tokens over per-row mutations. If a vendor cascade requires inline `!important`, snapshot the exact previous value and priority before the first mutation, retain that original snapshot across hot reloads, and restore it on removal. Never monkey-patch `attachShadow` or attempt to enter a closed root.
+
+Dynamic panel hosts may mount and unmount while the watcher runs. Re-run idempotent Shadow setup during normal `ensure`, remove owned styles from disconnected hosts, and restore snapshots before dropping disconnected nodes. Cleanup order is: stop observer/timers, remove every owned Shadow style (including tracked disconnected hosts), restore inline snapshots, then remove document styles, root variables, and state. Owned `--cts-*` variables may be deleted directly; vendor variables and generic inline properties require exact restoration.
+
 ## Quit and relaunch semantics
 
 The theme is runtime state. After `Command + Q`, opening the official Codex Dock item normally starts without the debugging endpoint and shows the official UI. This is expected, not lost theme data.

@@ -43,6 +43,8 @@ while IFS= read -r file; do "$NODE_BIN" --check "$file" >/dev/null; done < <(
 "$NODE_BIN" -e '
   const fs = require("node:fs");
   const css = fs.readFileSync(process.argv[1], "utf8");
+  const renderer = fs.readFileSync(process.argv[2], "utf8");
+  const injector = fs.readFileSync(process.argv[3], "utf8");
   const rule = (selector) => {
     const start = css.indexOf(selector);
     if (start < 0) process.exit(1);
@@ -67,13 +69,66 @@ while IFS= read -r file; do "$NODE_BIN" --check "$file" >/dev/null; done < <(
   if (!tab.includes("backdrop-filter: none !important")) process.exit(1);
   const homeFade = rule(required[5]);
   if (!homeFade.includes("opacity: 0 !important") || !homeFade.includes("background: none !important")) process.exit(1);
+  for (const hook of [
+    `data-app-shell-focus-area="right-panel"`,
+    `data-app-shell-focus-area="bottom-panel"`,
+    `data-pip-obstacle="thread-summary-panel"`,
+    `data-codex-terminal="true"`,
+    `data-codex-xterm="true"`,
+    `diffs-container`,
+    `file-tree-container`,
+  ]) {
+    if (!css.includes(hook)) process.exit(1);
+  }
+  const auxRootSelector = `html.codex-theme-studio :is(
+  aside[data-app-shell-focus-area="right-panel"],
+  [data-app-shell-focus-area="bottom-panel"]
+) {`;
+  const auxRoot = rule(auxRootSelector);
+  if (!auxRoot.includes("--vscode-terminal-background: transparent !important")) process.exit(1);
+  if (auxRoot.includes("backdrop-filter:")) process.exit(1);
+  const auxGlass = rule(`${auxRootSelector.slice(0, -2)}::before {`);
+  if (!auxGlass.includes("backdrop-filter: blur(")) process.exit(1);
+  if (!css.includes(`[data-pip-obstacle="thread-summary-panel"]`) ||
+      !css.includes(`header[class~="bg-token-dropdown-background"]`)) process.exit(1);
+  for (const hook of [
+    `codex-theme-studio-panel-style`,
+    `shadowInlineSnapshots`,
+    `shadowHosts`,
+    `data-codex-theme-studio-inline-background`,
+    `SHADOW_HOST_SELECTOR`,
+    `ensureShadowPanelStyles`,
+    `pruneShadowState`,
+    `restoreShadowBaseBackgrounds`,
+    `pre[data-file], code[data-code]`,
+    `[data-gutter]`,
+    `--diffs-bg: transparent !important`,
+    `--trees-bg-override: transparent !important`,
+    `--color-token-main-surface-primary: transparent !important`,
+    `[data-file-tree-virtualized-list="true"]`,
+    `node.style.setProperty("background-color", "transparent", "important")`,
+  ]) {
+    if (!renderer.includes(hook)) process.exit(1);
+  }
+  if (renderer.includes("attachShadow") ||
+      /button\[role=["\x27]treeitem/.test(renderer) ||
+      /\.cm-(?:line|activeLine)|xterm-screen\s+canvas/.test(css + renderer)) process.exit(1);
+  if (renderer.includes(`document.querySelectorAll("diffs-container, file-tree-container")`)) process.exit(1);
+  for (const hook of [
+    `auxPanelsSafe`, `auxiliaryPanels`, `ordinaryRows`, `focusedRows`, `stickyOverlay`, `stickyStateRows`,
+    `summaryGlassReport`, `summary`, `headersSafe`, `requiredGroupSafe`, `stateGroupSafe`, `visibleCount`,
+    `data-item-context-hover`, `semanticPaint`,
+    `data-codex-theme-studio-inline-background`,
+  ]) {
+    if (!injector.includes(hook)) process.exit(1);
+  }
   if (/transition:[^;]*(?:background|box-shadow|border-color)/.test(css)) process.exit(1);
   if (/\n\.cts-home\b/.test(css)) process.exit(1);
   const breatheStart = css.indexOf("@keyframes cts-composer-breathe");
   const breatheEnd = css.indexOf("\n}\n", breatheStart);
   const breathe = css.slice(breatheStart, breatheEnd);
   if (!breathe.includes("opacity:") || /box-shadow|background|width|height/.test(breathe)) process.exit(1);
-' "$ROOT/assets/runtime/theme.css"
+' "$ROOT/assets/runtime/theme.css" "$ROOT/assets/runtime/renderer-inject.js" "$ROOT/scripts/injector.mjs"
 
 for reference in theme-schema.md runtime-safety.md visual-debugging.md macos-launcher.md; do
   [ -f "$ROOT/references/$reference" ] || { printf 'Missing reference: %s\n' "$reference" >&2; exit 1; }
@@ -89,7 +144,7 @@ STATUS_OUTPUT="$(CODEX_THEME_RUNTIME_ROOT="$TEMPORARY/status-runtime" \
   /bin/bash "$SCRIPT_DIR/codex-theme.sh" status)"
 "$NODE_BIN" -e '
   const status = JSON.parse(process.argv[1]);
-  if (status.version !== "1.3.0" || status.state !== "missing" || typeof status.endpoint !== "boolean") process.exit(1);
+  if (status.version !== "1.3.1" || status.state !== "missing" || typeof status.endpoint !== "boolean") process.exit(1);
 ' "$STATUS_OUTPUT"
 QUOTED_RUNTIME="$TEMPORARY/runtime-\"quoted"
 QUOTED_STATUS="$(CODEX_THEME_RUNTIME_ROOT="$QUOTED_RUNTIME" \
@@ -133,7 +188,7 @@ MISMATCH_STARTED="$(/bin/ps -p "$CHILD_PID" -o lstart= | /usr/bin/awk '{$1=$1; p
   const fs = require("node:fs");
   const [file, pid, started] = process.argv.slice(1);
   fs.writeFileSync(file, JSON.stringify({
-    schemaVersion: 1, version: "1.3.0", port: 65431, injectorPid: Number(pid),
+    schemaVersion: 1, version: "1.3.1", port: 65431, injectorPid: Number(pid),
     injectorStartedAt: started, injectorPath: "/not/the/managed/injector.mjs",
   }));
 ' "$OWNED_STATE/state.json" "$CHILD_PID" "$MISMATCH_STARTED"
@@ -174,7 +229,7 @@ create_theme "$TEMPORARY/icon-1024.png"
 PAYLOAD_JSON="$("$NODE_BIN" "$SCRIPT_DIR/injector.mjs" --check-payload --theme "$THEME_DIR")"
 "$NODE_BIN" -e '
   const payload = JSON.parse(process.argv[1]);
-  if (!payload.pass || payload.version !== "1.3.0" || !/^[a-f0-9]{64}$/.test(payload.themeFingerprint)) process.exit(1);
+  if (!payload.pass || payload.version !== "1.3.1" || !/^[a-f0-9]{64}$/.test(payload.themeFingerprint)) process.exit(1);
 ' "$PAYLOAD_JSON"
 
 FINGERPRINT_VARIANT="$TEMPORARY/fingerprint-variant"

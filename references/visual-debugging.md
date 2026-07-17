@@ -10,26 +10,31 @@ Check the smallest set that exposes every changed structure:
 2. Existing task with the bottom composer.
 3. Existing task while a file-change/status pill is visible.
 4. File or Terminal panel with its tab strip.
-5. Narrow and wide windows after branding, centering, or no-wrap changes.
-6. Light and dark appearance after shell-aware color changes.
-7. Home → task → panel → home after route detection changes.
-8. Renderer reload and Dock-launcher reopen after persistence changes.
+5. Pinned thread-summary panel open after its bounded glass surface changes.
+6. Narrow and wide windows after branding, centering, or no-wrap changes.
+7. Light and dark appearance after shell-aware color changes.
+8. Home → task → panel → home after route detection changes.
+9. Renderer reload and Dock-launcher reopen after persistence changes.
 
 Do not infer route from URL or sidebar selection. Record the visible title and semantic route markers. A watcher restart can change target ordering, and programmatic plus coordinate clicks can accidentally navigate twice.
 
 ## Evidence loop
 
+For read-only diagnosis, stop after identifying the responsible painter and report the proposed reversible probe; do not toggle, inject, or hot-apply without change authorization.
+
 1. Capture the renderer viewport at native resolution. For the true macOS top edge, window shadow, or Dock icon, also capture the full OS window/screen with computer-use; CDP does not include native chrome.
 2. Crop the affected region without rescaling; keep the full capture for context.
 3. Record exact `getBoundingClientRect()` values for the suspected surface and adjacent native controls.
-4. Sample points above, beside, and below it with `document.elementsFromPoint()`.
-5. Walk ancestors, siblings, and relevant descendants. Record `background`, borders, `box-shadow`, `filter`, `backdrop-filter`, `overflow`, `clip-path`, `opacity`, `position`, `z-index`, transform, and pseudo-elements.
+4. Sample points above, beside, and below it with `document.elementsFromPoint()`. When the stack reaches an open Shadow host, continue with `host.shadowRoot.elementsFromPoint(x, y)` at the same viewport coordinate.
+5. Walk ancestors, siblings, and relevant descendants across each scope. Record `background`, borders, `box-shadow`, `filter`, `backdrop-filter`, `overflow`, `clip-path`, `opacity`, `position`, `z-index`, transform, relevant CSS custom properties, and `::before`/`::after` paint.
 6. Toggle one candidate live. Capture again before editing source.
 7. Patch the smallest stable structural selector under `html.codex-theme-studio`.
 8. Hot-apply and repeat every affected route.
 9. Re-run `codex-theme.sh apply --theme <source>` so the guarded transaction copies source assets and restarts the watcher, then re-capture. Do not hand-copy files around the transaction. When relaunch behavior differs, compare the source and installed files with `shasum -a 256` before changing selectors.
 
 Prefer semantic attributes and complete class tokens such as `[class~="bg-gradient-to-t"]`. Avoid generated CSS-module suffixes. Keep selectors narrow enough that a route-specific native helper cannot disappear globally.
+
+For file/editor panels, probe separate points in the search field, ordinary file row, selected file row, sticky project row, code body, and line-number gutter. A transparent host can still contain an opaque virtualized row or gutter cell.
 
 ## Failure-pattern map
 
@@ -48,6 +53,20 @@ Apply rounded clipping only to `.composer-surface-chrome`. Remove the pill's sho
 This is often a compositor problem, not a DOM or z-index problem. A fixed `header.app-header-tint` with `backdrop-filter` can blur the tab strip out even though it remains hit-testable.
 
 When `[role="tablist"]` exists, disable only that header's backdrop blur. Retain its translucent color and preserve main-surface isolation/overflow.
+
+### Auxiliary panel is glass but file rows or line numbers remain black
+
+The file tree and code/diff view use open Shadow DOM. Document CSS can clear the host while internal rows still paint the official main-surface token.
+
+Use this escalation order:
+
+1. Confirm the outer focus-area glass layer and tab strip are correct.
+2. Enter `file-tree-container.shadowRoot` or `diffs-container.shadowRoot` and record the exact computed source token.
+3. Prefer a namespaced Shadow `<style>` that changes the base token only. In current structures, ordinary tree rows inherit `--trees-bg-override`, sticky/root rows can read `--color-token-main-surface-primary`, and the gutter subtree inherits `--diffs-bg`.
+4. If a vendor cascade layer still wins, use inline `!important` only on the smallest base node after snapshotting both value and priority.
+5. Remove the live probe, apply the source patch, and verify ordinary rows/gutter are transparent while selected tree rows, hover, active lines, and addition/deletion cells remain visibly distinct.
+
+Do not force all `button[role="treeitem"]`, `[data-column-number]`, `.cm-line`, or canvas surfaces transparent. Those broad patches erase state semantics or terminal/editor rendering.
 
 ### New task alone has a dark band below the header
 
@@ -98,6 +117,7 @@ For structures detected by its current semantic selectors, the bundled verifier 
 - Main/header visibility, zero header-to-main gap, no unintended main top border/inset shadow, and no header bottom border/shadow.
 - Home-only top fade hidden when present.
 - Tab strip visible with header backdrop blur disabled.
+- When an auxiliary panel is mounted: its glass root is transparent, its open Shadow styles are present, ordinary file/sticky rows and base code/gutter surfaces are transparent, and any visible selected/hover/changed-line group still has a semantic background or pseudo paint.
 - Existing-thread backing fades hidden.
 - Known existing-thread fades hidden and, when the known status structure is present, a distinct visible floating pill child whose real rectangle is not cropped by overflow or clip-path through the footer.
 - A visible, pointer-enabled native composer input.
@@ -112,6 +132,7 @@ Declare a fix complete only when:
 - The before/after screenshots show the intended change at native scale.
 - Every affected route in the matrix passes.
 - Floating pills are fully visible and native inputs/tabs work.
+- Mounted auxiliary panels expose the wallpaper through their base surfaces without losing selection, hover, or diff semantics.
 - Reduced-motion and changed appearance modes remain usable.
 - Offline validation and live fingerprint verification agree after re-running the guarded apply; compare source/installed hashes when diagnosing a relaunch mismatch.
 - A watcher restart or launcher reopen preserves the result.

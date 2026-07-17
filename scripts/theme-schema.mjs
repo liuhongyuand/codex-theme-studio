@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-export const RUNTIME_VERSION = "1.3.0";
+export const RUNTIME_VERSION = "1.3.1";
 export const THEME_SCHEMA_VERSION = 1;
 export const MAX_THEME_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_LAUNCHER_ICON_BYTES = 10 * 1024 * 1024;
