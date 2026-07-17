@@ -1,0 +1,475 @@
+:root.codex-theme-studio {
+  --cts-art: none;
+  --cts-bg-rgb: 7, 21, 37;
+  --cts-panel-rgb: 16, 36, 58;
+  --cts-text: #f4f8ff;
+  --cts-muted: #b4c3d8;
+  --cts-accent: #7c9cff;
+  --cts-secondary: #56d6c9;
+  --cts-highlight: #ffb35c;
+  --cts-sidebar-opacity: .52;
+  --cts-main-opacity: .30;
+  --cts-header-opacity: .30;
+  --cts-thread-opacity: .18;
+  --cts-thread-fade-opacity: .06;
+  --cts-composer-opacity: .64;
+  --cts-light-thread-opacity: .21;
+  --cts-blur: 7px;
+  --cts-background-position: center center;
+  --cts-motion-duration: 6s;
+  color-scheme: dark;
+}
+
+html.codex-theme-studio,
+html.codex-theme-studio body {
+  min-height: 100%;
+}
+
+html.codex-theme-studio body {
+  color: var(--cts-text) !important;
+  background-color: rgb(var(--cts-bg-rgb)) !important;
+  background-image:
+    linear-gradient(90deg, rgba(var(--cts-bg-rgb), .24), rgba(var(--cts-bg-rgb), .07)),
+    var(--cts-art) !important;
+  background-position: center, var(--cts-background-position) !important;
+  background-size: cover, cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+html.codex-theme-studio body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .16;
+  background:
+    radial-gradient(circle at 18% 22%, color-mix(in srgb, var(--cts-accent) 55%, transparent) 0 2px, transparent 3px),
+    radial-gradient(circle at 76% 32%, color-mix(in srgb, var(--cts-secondary) 48%, transparent) 0 1.5px, transparent 2.5px);
+  background-size: 96px 96px, 133px 133px;
+}
+
+html.codex-theme-studio aside.app-shell-left-panel {
+  color: var(--cts-text) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--cts-panel-rgb), var(--cts-sidebar-opacity)),
+    rgba(var(--cts-bg-rgb), calc(var(--cts-sidebar-opacity) - .06))
+  ) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(var(--cts-blur)) saturate(118%) !important;
+}
+
+html.codex-theme-studio aside.app-shell-left-panel nav {
+  background: transparent !important;
+}
+
+html.codex-theme-studio aside.app-shell-left-panel button {
+  transition: transform .16s ease !important;
+}
+
+html.codex-theme-studio aside.app-shell-left-panel button:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cts-accent) 17%, transparent), transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cts-accent) 22%, transparent) !important;
+  transform: translateX(2px);
+}
+
+html.codex-theme-studio main.main-surface {
+  isolation: isolate;
+  overflow: hidden !important;
+  color: var(--cts-text) !important;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--cts-bg-rgb), var(--cts-main-opacity)),
+    rgba(var(--cts-panel-rgb), var(--cts-main-opacity)) 55%,
+    rgba(var(--cts-bg-rgb), var(--cts-main-opacity))
+  ) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(var(--cts-blur)) saturate(114%) !important;
+  backdrop-filter: blur(var(--cts-blur)) saturate(114%) !important;
+}
+
+html.codex-theme-studio main.main-surface:not(.cts-home-shell) [role="main"] {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--cts-bg-rgb), var(--cts-thread-opacity)),
+    rgba(var(--cts-bg-rgb), var(--cts-thread-fade-opacity)) 72%,
+    transparent
+  ) !important;
+  text-shadow: 0 1px 7px rgba(0, 0, 0, .25);
+}
+
+html.codex-theme-studio main.main-surface > header.app-header-tint {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--cts-panel-rgb), var(--cts-header-opacity)),
+    rgba(var(--cts-bg-rgb), calc(var(--cts-header-opacity) - .06)) 58%,
+    rgba(var(--cts-bg-rgb), calc(var(--cts-header-opacity) - .10))
+  ) !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(calc(var(--cts-blur) + 7px)) saturate(122%) !important;
+  backdrop-filter: blur(calc(var(--cts-blur) + 7px)) saturate(122%) !important;
+}
+
+/* A fixed blurred header can visually erase the file/terminal tab strip below
+   it. Keep the glass color, but skip that blur only while a tablist exists. */
+html.codex-theme-studio main.main-surface:has([role="tablist"]) > header.app-header-tint {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* The new-task route alone adds a short native dark fade below the fixed
+   header. Remove it only after the renderer has verified the home shell. */
+html.codex-theme-studio main.main-surface.cts-home-shell .app-shell-main-content-top-fade {
+  opacity: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+html.codex-theme-studio [role="main"] {
+  scrollbar-color: color-mix(in srgb, var(--cts-accent) 42%, transparent) transparent;
+}
+
+/* Current Codex home hero. Re-run the visual route matrix after app updates. */
+html.codex-theme-studio .cts-home > div:first-child > div:first-child > div:first-child {
+  position: relative !important;
+  isolation: isolate;
+  min-height: 210px !important;
+  overflow: hidden !important;
+  border: 1px solid color-mix(in srgb, var(--cts-accent) 46%, transparent) !important;
+  border-radius: 24px !important;
+  background:
+    linear-gradient(90deg, rgba(var(--cts-bg-rgb), .84), rgba(var(--cts-panel-rgb), .52) 58%, rgba(var(--cts-bg-rgb), .10)),
+    var(--cts-art) var(--cts-background-position) / cover no-repeat !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .08) !important;
+}
+
+html.codex-theme-studio .cts-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  align-items: center !important;
+}
+
+html.codex-theme-studio .cts-home [data-testid="home-icon"] {
+  color: var(--cts-accent) !important;
+  filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .30));
+}
+
+html.codex-theme-studio .cts-home [data-feature="game-source"] {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  color: var(--cts-text) !important;
+  white-space: nowrap !important;
+  font-size: clamp(16px, 1vw, 21px) !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .62);
+}
+
+html.codex-theme-studio .cts-home [data-feature="game-source"] * {
+  max-width: none !important;
+  white-space: nowrap !important;
+}
+
+html.codex-theme-studio .cts-home [data-feature="game-source"]::before {
+  content: var(--cts-theme-name);
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 18px;
+  color: var(--cts-accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .06em;
+}
+
+html.codex-theme-studio .cts-home [data-feature="game-source"]::after {
+  content: var(--cts-tagline);
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 18px;
+  max-width: 42%;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--cts-text) 82%, transparent);
+  font-size: 11px;
+  font-weight: 520;
+  text-overflow: ellipsis;
+}
+
+html.codex-theme-studio .cts-home .group\/home-suggestions button {
+  border: 1px solid rgba(255, 255, 255, .13) !important;
+  border-radius: 18px !important;
+  background: rgba(var(--cts-panel-rgb), .54) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .17), inset 0 1px rgba(255, 255, 255, .07) !important;
+  backdrop-filter: blur(calc(var(--cts-blur) + 6px)) saturate(120%) !important;
+  transition: transform .18s ease !important;
+}
+
+html.codex-theme-studio .cts-home .group\/home-suggestions button:hover {
+  transform: translateY(-3px) !important;
+  border-color: color-mix(in srgb, var(--cts-accent) 42%, transparent) !important;
+}
+
+html.codex-theme-studio .composer-surface-chrome {
+  position: relative;
+  overflow: hidden !important;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--cts-accent) 30%, transparent) !important;
+  border-radius: 22px !important;
+  background:
+    radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--cts-highlight) 12%, transparent), transparent 30%),
+    rgba(var(--cts-panel-rgb), var(--cts-composer-opacity)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cts-secondary) 8%, transparent),
+    inset 0 1px rgba(255, 255, 255, .09) !important;
+  backdrop-filter: blur(calc(var(--cts-blur) + 10px)) saturate(124%) !important;
+}
+
+/* Existing tasks render native dark fades that the new-task composer does not. */
+html.codex-theme-studio .sticky.bottom-0:has(.composer-surface-chrome) {
+  bottom: 16px !important;
+  padding-bottom: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.codex-theme-studio .sticky.bottom-0:has(.composer-surface-chrome)
+  > .pointer-events-none.absolute.inset-x-0.bottom-0:has(> [class~="bg-gradient-to-t"]) {
+  display: none !important;
+}
+
+html.codex-theme-studio .sticky.bottom-0:has(.composer-surface-chrome)
+  [class~="pointer-events-none"][class~="absolute"][class~="inset-x-0"][class~="-bottom-1"][class~="h-7"][class~="bg-gradient-to-t"] {
+  display: none !important;
+}
+
+html.codex-theme-studio .composer-surface-chrome::before {
+  content: none !important;
+  display: none !important;
+}
+
+html.codex-theme-studio .composer-surface-chrome::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--cts-accent) 34%, transparent);
+  border-radius: inherit;
+  opacity: .18;
+  animation: cts-composer-breathe 5.2s ease-in-out infinite;
+}
+
+#codex-theme-studio-chrome {
+  position: fixed;
+  z-index: 31;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cts-brand {
+  position: absolute;
+  top: 7px;
+  left: clamp(152px, 13vw, 196px);
+  display: none;
+  align-items: center;
+  gap: 9px;
+  color: var(--cts-text);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .42);
+}
+
+#codex-theme-studio-chrome.cts-home-shell .cts-brand {
+  display: flex;
+}
+
+.cts-brand-mark {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, .70);
+  border-radius: 48% 52% 45% 55%;
+  color: rgb(var(--cts-bg-rgb));
+  background: var(--cts-accent);
+  box-shadow: 0 6px 15px rgba(0, 0, 0, .22);
+}
+
+.cts-brand span:last-child {
+  display: grid;
+}
+
+.cts-brand b {
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cts-brand small {
+  margin-top: 3px;
+  color: var(--cts-accent);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .10em;
+}
+
+.cts-status {
+  position: absolute;
+  top: 16px;
+  right: 70px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cts-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.cts-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cts-secondary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cts-secondary) 18%, transparent);
+}
+
+.cts-quote {
+  position: absolute;
+  right: 30px;
+  bottom: 17px;
+  color: color-mix(in srgb, var(--cts-accent) 72%, transparent);
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: .08em;
+}
+
+.cts-particles,
+.cts-particles i {
+  position: absolute;
+  inset: 0;
+}
+
+.cts-particles i {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--cts-accent);
+  border-radius: 45% 55% 52% 48%;
+  opacity: .36;
+  animation: cts-float var(--cts-motion-duration) ease-in-out infinite;
+}
+
+.cts-particles i:nth-child(1) { left: 8%; top: 16%; }
+.cts-particles i:nth-child(2) { left: 28%; top: 9%; border-color: var(--cts-secondary); animation-delay: -1s; }
+.cts-particles i:nth-child(3) { left: 51%; top: 18%; border-color: var(--cts-highlight); animation-delay: -2s; }
+.cts-particles i:nth-child(4) { left: 74%; top: 12%; animation-delay: -3s; }
+.cts-particles i:nth-child(5) { left: 90%; top: 33%; border-color: var(--cts-secondary); animation-delay: -4s; }
+.cts-particles i:nth-child(6) { left: 66%; top: 73%; border-color: var(--cts-highlight); animation-delay: -2.5s; }
+
+html.codex-theme-studio[data-cts-motion="playful"] {
+  --cts-motion-duration: 4.2s;
+}
+
+html.codex-theme-studio[data-cts-motion="playful"] .cts-brand-mark {
+  animation: cts-wobble 3.4s ease-in-out infinite;
+}
+
+html.codex-theme-studio[data-cts-motion="off"] .cts-particles,
+html.codex-theme-studio[data-cts-motion="off"] .cts-particles i {
+  display: none !important;
+  animation: none !important;
+}
+
+html.codex-theme-studio[data-cts-motion="off"] .composer-surface-chrome {
+  animation: none !important;
+}
+
+html.codex-theme-studio[data-cts-motion="off"] .composer-surface-chrome::after {
+  animation: none !important;
+}
+
+html.codex-theme-studio[data-cts-motion="off"] aside.app-shell-left-panel button,
+html.codex-theme-studio[data-cts-motion="off"] .cts-home .group\/home-suggestions button {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+@keyframes cts-float {
+  0%, 100% { opacity: .24; transform: translate3d(0, 0, 0) rotate(-8deg) scale(.92); }
+  50% { opacity: .58; transform: translate3d(0, -8px, 0) rotate(9deg) scale(1.08); }
+}
+
+@keyframes cts-wobble {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(3deg) translateY(-2px); }
+}
+
+@keyframes cts-composer-breathe {
+  0%, 100% { opacity: .12; }
+  50% { opacity: .42; }
+}
+
+@media (max-width: 900px) {
+  html.codex-theme-studio .cts-status,
+  html.codex-theme-studio .cts-quote { display: none !important; }
+  html.codex-theme-studio .cts-brand small { display: none; }
+  html.codex-theme-studio .cts-home [data-feature="game-source"] { font-size: 16px !important; }
+  html.codex-theme-studio .cts-home [data-feature="game-source"]::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-theme-studio .cts-particles,
+  html.codex-theme-studio .cts-particles i,
+  html.codex-theme-studio .cts-brand-mark,
+  html.codex-theme-studio .composer-surface-chrome,
+  html.codex-theme-studio .composer-surface-chrome::after,
+  html.codex-theme-studio aside.app-shell-left-panel button,
+  html.codex-theme-studio .cts-home .group\/home-suggestions button {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+html.codex-theme-studio[data-cts-shell="light"] {
+  color-scheme: light;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] body {
+  color: #202936 !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] aside.app-shell-left-panel,
+html.codex-theme-studio[data-cts-shell="light"] main.main-surface {
+  color: #202936 !important;
+  background-color: rgba(250, 249, 246, .42) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] main.main-surface:not(.cts-home-shell) [role="main"] {
+  background: rgba(255, 255, 255, var(--cts-light-thread-opacity)) !important;
+  text-shadow: none;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] main.main-surface > header.app-header-tint {
+  background: rgba(255, 253, 244, calc(var(--cts-header-opacity) + .10)) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] .composer-surface-chrome {
+  color: #202936 !important;
+  border-color: color-mix(in srgb, var(--cts-accent) 26%, transparent) !important;
+  background:
+    radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--cts-highlight) 10%, transparent), transparent 30%),
+    rgba(255, 253, 246, var(--cts-composer-opacity)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cts-accent) 7%, transparent),
+    inset 0 1px rgba(255, 255, 255, .34) !important;
+}
+
+html.codex-theme-studio[data-cts-shell="light"] .composer-surface-chrome :is(input, textarea, [contenteditable="true"]) {
+  color: #202936 !important;
+}

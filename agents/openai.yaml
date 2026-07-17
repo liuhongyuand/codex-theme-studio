@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Theme Studio"
+  short_description: "Build Codex themes, Dock launchers, and custom icons"
+  default_prompt: "Use $codex-theme-studio to create, verify, and safely apply a Codex theme with an optional managed Dock launcher and custom icon."
